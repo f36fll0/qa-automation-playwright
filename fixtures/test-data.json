@@ -1,0 +1,13 @@
+{
+  "searchTerms": {
+    "knownProduct": "MacBook",
+    "partialProduct": "Mac"
+  },
+  "navigation": {
+    "homeTitle": "Your Store"
+  },
+  "account": {
+    "email": "qa.test@example.com",
+    "password": "ChangeMe123!"
+  }
+}
