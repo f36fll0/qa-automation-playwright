@@ -1,0 +1,65 @@
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: playwright-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_test_password}
+      MYSQL_DATABASE: opencart
+      MYSQL_USER: opencart
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-opencart_test_password}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  opencart:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.opencart
+    container_name: playwright-opencart
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: mysql
+      DB_NAME: opencart
+      DB_USER: opencart
+      DB_PASSWORD: ${MYSQL_PASSWORD:-opencart_test_password}
+      ADMIN_USER: qaadmin
+      ADMIN_EMAIL: qa@example.com
+      ADMIN_PASSWORD: QaAdmin123!
+      BASE_URL: http://localhost:8080/
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        if [ ! -s config.php ] || [ ! -s admin/config.php ]; then
+          touch config.php admin/config.php
+          php install/cli_install.php install \
+            --username "$$ADMIN_USER" \
+            --email "$$ADMIN_EMAIL" \
+            --password "$$ADMIN_PASSWORD" \
+            --http_server "$$BASE_URL" \
+            --language en-gb \
+            --db_driver mysqli \
+            --db_hostname "$$DB_HOST" \
+            --db_username "$$DB_USER" \
+            --db_password "$$DB_PASSWORD" \
+            --db_database "$$DB_NAME" \
+            --db_port 3306 \
+            --db_prefix oc_
+          rm -rf install
+        fi
+        exec apache2-foreground
+
+volumes:
+  mysql-data:

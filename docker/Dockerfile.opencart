@@ -1,0 +1,43 @@
+
+# OpenCart 4.1.0.3 - PHP 8.4 + Apache
+
+FROM php:8.4-apache
+
+ARG OPENCART_VERSION=4.1.0.3
+
+# Dependencias del sistema y extensiones PHP necesarias.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    unzip \
+    libicu-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype6-dev \
+    libzip-dev \
+    libonig-dev \
+    libcurl4-openssl-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" \
+        curl \
+        gd \
+        intl \
+        mysqli \
+        pdo_mysql \
+        zip \
+        mbstring \
+        opcache \
+    && a2enmod rewrite \
+    && rm -rf /var/lib/apt/lists/*
+
+# Descargar la versión oficial de OpenCart.
+RUN curl -fsSL \
+    "https://github.com/opencart/opencart/archive/refs/tags/${OPENCART_VERSION}.zip" \
+    -o /tmp/opencart.zip \
+    && unzip -q /tmp/opencart.zip -d /tmp/opencart \
+    && cp -a "/tmp/opencart/opencart-${OPENCART_VERSION}/upload/." /var/www/html/ \
+    && rm -rf /tmp/opencart /tmp/opencart.zip
+
+WORKDIR /var/www/html
+
+# Permisos para Apache y los archivos de instalación.
+RUN chown -R www-data:www-data /var/www/html

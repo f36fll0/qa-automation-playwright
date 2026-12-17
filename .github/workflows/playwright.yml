@@ -1,3 +1,4 @@
+
 name: Playwright Tests
 
 on:
@@ -10,6 +11,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,11 +28,26 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      # Define BASE_URL en GitHub Actions Variables o adapta el workflow
-      # para iniciar OpenCart mediante Docker Compose antes de ejecutar los tests.
+      - name: Start OpenCart and MySQL
+        run: docker compose -f docker/docker-compose.yml up -d --build
+
+      - name: Wait for OpenCart
+        run: |
+          for i in {1..60}; do
+            if curl -fsS http://localhost:8080/ > /dev/null; then
+              echo "OpenCart is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "OpenCart did not become ready"
+          docker compose -f docker/docker-compose.yml logs
+          exit 1
+
       - name: Run Playwright tests
         env:
-          BASE_URL: ${{ vars.BASE_URL }}
+          CI: true
+          BASE_URL: http://localhost:8080
         run: npm test
 
       - name: Upload HTML report and test results
@@ -42,3 +59,11 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+      - name: Show Docker logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.yml logs
+
+      - name: Stop Docker environment
+        if: always()
+        run: docker compose -f docker/docker-compose.yml down -v
